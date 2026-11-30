@@ -1,0 +1,38 @@
+name: pull
+on:
+  workflow_dispatch:
+    inputs:
+      file_id:
+        description: Google Drive file id
+        required: true
+        default: 1tIGzBHxhwhKQGT2i0BGqgDSwEkKvdgK6
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: pip install gdown
+      - name: Download
+        run: |
+          gdown "https://drive.google.com/uc?id=${{ inputs.file_id }}" -O payload.bin
+          ls -la payload.bin
+          file payload.bin
+      - name: Inspect
+        run: |
+          {
+            echo "size: $(stat -c %s payload.bin)"
+            echo "type: $(file -b payload.bin)"
+            echo "--- zip listing ---"
+            unzip -l payload.bin | head -200 || true
+            echo "--- native libs ---"
+            unzip -l payload.bin | grep -E "\.so$" || true
+            echo "--- dex ---"
+            unzip -l payload.bin | grep -E "classes.*dex" || true
+          } > report.txt
+          cat report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: report.txt
